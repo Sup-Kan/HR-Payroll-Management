@@ -5,7 +5,7 @@ CREATE TABLE employees (
     full_name VARCHAR(150) NOT NULL,
     email VARCHAR(190) NULL,
     date_of_birth DATE NULL,
-    gender ENUM('MALE','FEMALE','OTHER','UNSPECIFIED') NOT NULL DEFAULT 'UNSPECIFIED',
+   gender ENUM('MALE','FEMALE','OTHER','UNSPECIFIED') NOT NULL DEFAULT 'UNSPECIFIED',
     phone VARCHAR(20) NULL,
     address VARCHAR(255) NULL,
     department_id INT UNSIGNED NULL,

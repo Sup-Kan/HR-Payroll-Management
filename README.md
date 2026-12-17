@@ -103,13 +103,6 @@ Chạy các bài kiểm thử đơn vị bằng Maven:
 mvn test
 ```
 
-## Tài liệu liên quan
-
-- [Chi tiết khởi tạo database và dữ liệu mẫu](database/README.md)
-- [Danh sách cột dữ liệu mẫu](database/data/README.md)
-- [Ghi chú thay đổi v15](CHANGELOG_v15.md)
-- [Ghi chú thiết kế lại giao diện](UI_REDESIGN_NOTES.md)
-
 ## Lưu ý bảo mật
 
 Phân quyền môi trường trong giao diện không thay thế quyền hạn ở MariaDB. Với môi trường có dữ liệu thật, nên tạo tài khoản MariaDB riêng, giới hạn quyền theo nhu cầu và không dùng `root`. Mật khẩu Primary trong cấu hình hoặc trong ứng dụng cũng không phải ranh giới bảo mật cho database.
