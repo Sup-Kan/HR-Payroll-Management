@@ -19,6 +19,7 @@ public class EmployeeFrame extends JFrame {
     private JComboBox<String> genderCombo;
     private JTextField phoneField;
     private JTextField addressField;
+    private JTextField emailField;
     private JComboBox<String> departmentCombo;
     private JComboBox<String> positionCombo;
     private JTextField startDateField;
@@ -41,8 +42,8 @@ public class EmployeeFrame extends JFrame {
     private static final String[] COLUMNS = {
         "Mã NV", "Họ tên", "Ngày sinh", "Giới tính",
         "SĐT", "Địa chỉ", "Phòng ban", "Chức vụ",
-        "Ngày vào làm", "Trạng thái"
-    };
+        "Ngày vào làm", "Trạng thái", "Email"
+    }; // khai báo tên 11 cột
 
     public EmployeeFrame() {
         setTitle("Quản lý nhân viên");
@@ -61,6 +62,7 @@ public class EmployeeFrame extends JFrame {
         JPanel mainPanel = new JPanel(new BorderLayout(12, 12));
         mainPanel.setBorder(new EmptyBorder(16, 18, 16, 18));
         setContentPane(mainPanel);
+        UITheme.applyWhenReady(this);
 
         JLabel titleLabel = new JLabel("QUẢN LÝ NHÂN VIÊN");
         titleLabel.setFont(new Font("SansSerif", Font.BOLD, 22));
@@ -90,6 +92,7 @@ public class EmployeeFrame extends JFrame {
         );
         phoneField = new JTextField(14);
         addressField = new JTextField(14);
+        emailField = new JTextField(22);
 
         // Danh sách phòng ban/chức vụ được nạp từ database (loadLookups).
         departmentCombo = new JComboBox<>(new String[]{"Chưa chọn"});
@@ -115,6 +118,7 @@ public class EmployeeFrame extends JFrame {
                    "Chức vụ:", positionCombo);
         addFormRow(formPanel, 4, "Ngày vào làm (dd/MM/yyyy):", startDateField,
                    "Trạng thái:", statusCombo);
+        addFormRow(formPanel, 5, "Email:", emailField, "", new JLabel(""));
 
         JPanel formContainer = new JPanel(new BorderLayout());
         formContainer.add(formPanel, BorderLayout.CENTER);
@@ -133,6 +137,7 @@ public class EmployeeFrame extends JFrame {
         searchPanel.add(refreshButton);
 
         // Bảng nhân viên
+        // Tạo tableModel từ danh sách cột với 0 hàng ban đầu
         tableModel = new DefaultTableModel(COLUMNS, 0) {
             @Override
             public boolean isCellEditable(int row, int column) {
@@ -148,13 +153,14 @@ public class EmployeeFrame extends JFrame {
         // Tiêu đề, căn lề và độ rộng cột: dùng chung qua TableStyler
         TableStyler.apply(
             employeeTable,
-            new int[] {70, 150, 95, 75, 105, 160, 95, 105, 125, 120},
+            new int[] {70, 150, 95, 75, 105, 160, 95, 105, 125, 120, 190}, // px
             new int[] {
-                SwingConstants.CENTER, SwingConstants.LEFT,   // Mã NV, Họ tên
-                SwingConstants.CENTER, SwingConstants.CENTER, // Ngày sinh, Giới tính
-                SwingConstants.CENTER, SwingConstants.LEFT,   // SĐT, Địa chỉ
-                SwingConstants.LEFT,   SwingConstants.LEFT,   // Phòng ban, Chức vụ
-                SwingConstants.CENTER, SwingConstants.CENTER  // Ngày vào làm, Trạng thái
+                SwingConstants.CENTER, SwingConstants.LEFT,   // Mã NV: 70 px, Họ tên: 150 px
+                SwingConstants.CENTER, SwingConstants.CENTER, // Ngày sinh: 95 px, Giới tính: 75 px
+                SwingConstants.CENTER, SwingConstants.LEFT,   // SĐT: 105 px, Địa chỉ: 160 px
+                SwingConstants.LEFT,   SwingConstants.LEFT,   // Phòng ban: 95 px, Chức vụ: 105 px
+                SwingConstants.CENTER, SwingConstants.CENTER, // Ngày vào làm: 125 px, Trạng thái: 120 px
+                SwingConstants.LEFT // Email: 190 px
             }
         );
 
@@ -172,7 +178,8 @@ public class EmployeeFrame extends JFrame {
         JPanel centerPanel = new JPanel(new BorderLayout(8, 8));
         centerPanel.add(formContainer, BorderLayout.NORTH);
         centerPanel.add(searchPanel, BorderLayout.CENTER);
-
+        
+        // sắp xếp các panel và đưa khu vực bảng vào giao diện
         JPanel tableContainer = new JPanel(new BorderLayout());
         tableContainer.add(tableScrollPane, BorderLayout.CENTER);
 
@@ -208,6 +215,7 @@ public class EmployeeFrame extends JFrame {
         // Dữ liệu được nạp từ database sau khi khởi tạo giao diện.
     }
 
+    // Thêm phòng ban vào combobox
     private void loadLookups() {
         try {
             for (String name : EmployeeDAO.departmentNames()) departmentCombo.addItem(name);
@@ -218,7 +226,7 @@ public class EmployeeFrame extends JFrame {
         }
     }
 
-    /** Nạp lại ô Chức vụ theo phòng ban đang chọn; giữ lại lựa chọn cũ nếu còn hợp lệ. */
+    // Nạp lại ô Chức vụ theo phòng ban đang chọn; giữ lại lựa chọn cũ nếu còn hợp lệ.
     private void refillPositions() {
         Object previous = positionCombo.getSelectedItem();
         positionCombo.removeAllItems();
@@ -241,7 +249,7 @@ public class EmployeeFrame extends JFrame {
         }
     }
 
-    /** Tải lại bảng từ DB rồi chọn lại nhân viên theo mã (nếu có). */
+    // Tải lại bảng từ DB rồi chọn lại nhân viên theo mã (nếu có).
     private void reloadAndSelect(String code) {
         loadEmployeesFromDatabase();
         int row = code == null ? -1 : findRowByCode(code);
@@ -253,7 +261,9 @@ public class EmployeeFrame extends JFrame {
 
     private void loadEmployeesFromDatabase() {
         try {
+            // xóa các hàng cũ
             tableModel.setRowCount(0);
+            // Với mỗi Object[] trả về, thêm một hàng vào tableModel
             for (Object[] row : EmployeeDAO.findAllRows()) tableModel.addRow(row);
         } catch (SQLException ex) {
             JOptionPane.showMessageDialog(this,
@@ -453,6 +463,13 @@ public class EmployeeFrame extends JFrame {
         }
 
         // hire_date là NOT NULL trong cơ sở dữ liệu nên ngày vào làm bắt buộc.
+        String email = emailField.getText().trim();
+        if (email.isEmpty() || !email.matches("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}$")) {
+            showMessage("Email là bắt buộc và phải đúng định dạng.", JOptionPane.WARNING_MESSAGE);
+            emailField.requestFocusInWindow();
+            return false;
+        }
+
         if (!DateUtils.isValid(startDateField.getText())) {
             showMessage(
                 "Ngày vào làm là bắt buộc, dạng "
@@ -658,7 +675,8 @@ public class EmployeeFrame extends JFrame {
             departmentCombo.getSelectedItem(),
             positionCombo.getSelectedItem(),
             startDateField.getText().trim(),
-            statusCombo.getSelectedItem()
+            statusCombo.getSelectedItem(),
+            emailField.getText().trim()
         };
     }
 
@@ -683,6 +701,7 @@ public class EmployeeFrame extends JFrame {
         positionCombo.setSelectedItem(tableModel.getValueAt(row, 7));
         startDateField.setText(String.valueOf(tableModel.getValueAt(row, 8)));
         statusCombo.setSelectedItem(tableModel.getValueAt(row, 9));
+        emailField.setText(String.valueOf(tableModel.getValueAt(row, 10)));
     }
 
     private void clearForm() {
@@ -697,6 +716,7 @@ public class EmployeeFrame extends JFrame {
         positionCombo.setSelectedIndex(0);
         startDateField.setText("");
         statusCombo.setSelectedIndex(0);
+        emailField.setText("");
     }
 
     private void showMessage(String message, int type) {
@@ -710,6 +730,7 @@ public class EmployeeFrame extends JFrame {
         dobField.setEditable(editable);
         phoneField.setEditable(editable);
         addressField.setEditable(editable);
+        emailField.setEditable(editable);
         startDateField.setEditable(editable);
         genderCombo.setEnabled(editable);
         departmentCombo.setEnabled(editable);
@@ -723,6 +744,7 @@ public class EmployeeFrame extends JFrame {
                 || !dobField.getText().trim().isEmpty()
                 || !phoneField.getText().trim().isEmpty()
                 || !addressField.getText().trim().isEmpty()
+                || !emailField.getText().trim().isEmpty()
                 || !startDateField.getText().trim().isEmpty();
     }
 

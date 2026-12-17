@@ -20,6 +20,7 @@ SOURCE schema/departments.sql;
 SOURCE schema/positions.sql;
 SOURCE schema/employees.sql;
 SOURCE schema/accounts.sql;
+SOURCE schema/notifications.sql;
 SOURCE schema/attendance.sql;
 SOURCE schema/decisions.sql;
 SOURCE schema/payroll_settings.sql;
@@ -43,7 +44,7 @@ LOAD DATA LOCAL INFILE 'data/employees.csv' INTO TABLE employees
     CHARACTER SET utf8mb4
     FIELDS TERMINATED BY ',' OPTIONALLY ENCLOSED BY '"'
     LINES TERMINATED BY '\n'
-    (employee_code, full_name, date_of_birth, gender, phone, address, department_id, position_id, hire_date, employment_status);
+    (employee_code, full_name, date_of_birth, gender, phone, address, department_id, position_id, hire_date, employment_status, email);
 
 SOURCE data/accounts.sql;
 
@@ -88,6 +89,10 @@ SELECT 'employees' AS hang_muc, COUNT(*) AS thuc_te, 50 AS ky_vong, IF(COUNT(*) 
 UNION ALL
 SELECT 'accounts' AS hang_muc, COUNT(*) AS thuc_te, 50 AS ky_vong, IF(COUNT(*) = 50, 'OK', 'LOI') AS ket_qua FROM accounts
 UNION ALL
+SELECT 'notifications' AS hang_muc, COUNT(*) AS thuc_te, 0 AS ky_vong, IF(COUNT(*) = 0, 'OK', 'LOI') AS ket_qua FROM notifications
+UNION ALL
+SELECT 'email_nhan_vien', COUNT(*), 50, IF(COUNT(*) = 50, 'OK', 'LOI') FROM employees WHERE email IS NOT NULL AND email <> ''
+UNION ALL
 SELECT 'payroll_settings' AS hang_muc, COUNT(*) AS thuc_te, 1 AS ky_vong, IF(COUNT(*) = 1, 'OK', 'LOI') AS ket_qua FROM payroll_settings
 UNION ALL
 SELECT 'attendance' AS hang_muc, COUNT(*) AS thuc_te, 150 AS ky_vong, IF(COUNT(*) = 150, 'OK', 'LOI') AS ket_qua FROM attendance
@@ -98,7 +103,7 @@ SELECT 'payroll_periods' AS hang_muc, COUNT(*) AS thuc_te, 1 AS ky_vong, IF(COUN
 UNION ALL
 SELECT 'payroll_details' AS hang_muc, COUNT(*) AS thuc_te, 0 AS ky_vong, IF(COUNT(*) = 0, 'OK', 'LOI') AS ket_qua FROM payroll_details
 UNION ALL
-SELECT 'khoa_ngoai', COUNT(*), 11, IF(COUNT(*) = 11, 'OK', 'LOI') FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'FOREIGN KEY'
+SELECT 'khoa_ngoai', COUNT(*), 14, IF(COUNT(*) = 14, 'OK', 'LOI') FROM information_schema.TABLE_CONSTRAINTS WHERE CONSTRAINT_SCHEMA = DATABASE() AND CONSTRAINT_TYPE = 'FOREIGN KEY'
 UNION ALL
 SELECT 'decisions_amount_null', COUNT(*), 7, IF(COUNT(*) = 7, 'OK', 'LOI') FROM decisions WHERE amount IS NULL
 UNION ALL

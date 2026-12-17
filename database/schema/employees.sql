@@ -3,6 +3,7 @@ CREATE TABLE employees (
     employee_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     employee_code VARCHAR(20) NOT NULL UNIQUE,
     full_name VARCHAR(150) NOT NULL,
+    email VARCHAR(190) NULL,
     date_of_birth DATE NULL,
     gender ENUM('MALE','FEMALE','OTHER','UNSPECIFIED') NOT NULL DEFAULT 'UNSPECIFIED',
     phone VARCHAR(20) NULL,
@@ -20,6 +21,7 @@ CREATE TABLE employees (
     CONSTRAINT fk_employees_position
       FOREIGN KEY (position_id) REFERENCES positions(position_id)
       ON UPDATE CASCADE ON DELETE SET NULL,
+    UNIQUE INDEX uq_employees_email (email),
     INDEX idx_employees_name (full_name),
     INDEX idx_employees_status (employment_status),
     CONSTRAINT chk_employee_resigned_date

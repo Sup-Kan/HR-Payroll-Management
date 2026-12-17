@@ -1,6 +1,7 @@
 package com.hrpayroll.view;
 
 import com.hrpayroll.dao.PresenceDAO;
+import com.hrpayroll.dao.AccountDAO;
 import com.hrpayroll.model.Feature;
 import com.hrpayroll.model.DatabaseEnvironment;
 import com.hrpayroll.model.Role;
@@ -21,122 +22,195 @@ public class DashboardFrame extends JFrame {
     /** Mỗi chức năng chỉ mở một cửa sổ; bấm lại sẽ đưa cửa sổ đó lên trước. */
     private final Map<Feature, JFrame> openFrames =
             new EnumMap<>(Feature.class);
+    private final Map<Feature, JButton> navigationButtons =
+            new EnumMap<>(Feature.class);
 
     private final String presenceUser = Session.getUsername();
     private final javax.swing.Timer heartbeat = new javax.swing.Timer(
             PresenceDAO.HEARTBEAT_SECONDS * 1000, e -> sendPresence(true));
     private final JLabel statusLabel = new JLabel();
     private final JLabel environmentBadge = new JLabel("", SwingConstants.CENTER);
+    private final JPanel moduleHost = new JPanel(new BorderLayout());
+    private final JLabel activeModuleTitle = new JLabel("Chọn chức năng trong Không gian làm việc");
 
     public DashboardFrame() {
         setTitle("Dashboard - Quản lý Nhân sự & Tiền lương");
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
-        setSize(900, 600);
-        setMinimumSize(new Dimension(760, 500));
+        setSize(1240, 780);
+        setMinimumSize(new Dimension(980, 640));
         setLocationRelativeTo(null);
 
-        JPanel mainPanel = new JPanel(new BorderLayout(15, 15));
-        mainPanel.setBorder(new EmptyBorder(20, 24, 20, 24));
-        setContentPane(mainPanel);
+        Color surface = UIManager.getColor("Panel.background");
+        Color foreground = UIManager.getColor("Label.foreground");
+        Color border = UIManager.getColor("Component.borderColor");
+        if (surface == null) surface = new JPanel().getBackground();
+        if (foreground == null) foreground = Color.DARK_GRAY;
+        if (border == null) border = Color.LIGHT_GRAY;
 
-        // Phần tiêu đề
-        JPanel headerPanel = new JPanel(new BorderLayout(5, 5));
+        JPanel root = new JPanel(new BorderLayout(0, 0));
+        root.setBackground(surface);
+        setContentPane(root);
+        UITheme.applyWhenReady(this);
 
-        JLabel titleLabel = new JLabel(
-                "HỆ THỐNG QUẢN LÝ NHÂN SỰ & TIỀN LƯƠNG"
-        );
-        titleLabel.setFont(new Font("SansSerif", Font.BOLD, 22));
-        // Chừa chỗ phía trên để dấu chồng (Ố, Ề, Ấ) không bị cắt.
-        titleLabel.setBorder(new EmptyBorder(6, 0, 0, 0));
+        // Sidebar điều hướng: chỉ hiển thị các chức năng tài khoản được phép truy cập.
+        JPanel sidebar = new JPanel();
+        sidebar.setLayout(new BoxLayout(sidebar, BoxLayout.Y_AXIS));
+        sidebar.setBorder(new EmptyBorder(22, 14, 18, 14));
+        sidebar.setPreferredSize(new Dimension(224, 0));
+        sidebar.setBackground(UIManager.getColor("Panel.background"));
 
-        JLabel subtitleLabel = new JLabel(
-                "Dashboard - Màn hình chính"
-        );
-        subtitleLabel.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        JLabel brand = new JLabel("HR & PAYROLL");
+        brand.setFont(new Font("SansSerif", Font.BOLD, 17));
+        brand.setForeground(foreground);
+        brand.setBorder(new EmptyBorder(4, 8, 24, 8));
+        brand.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sidebar.add(brand);
 
-        JPanel titlePanel = new JPanel(new GridLayout(2, 1, 0, 6));
-        titlePanel.add(titleLabel);
-        titlePanel.add(subtitleLabel);
-
-        environmentBadge.setOpaque(true);
-        environmentBadge.setForeground(Color.WHITE);
-        environmentBadge.setFont(new Font("SansSerif", Font.BOLD, 13));
-        environmentBadge.setBorder(new EmptyBorder(6, 12, 6, 12));
-
-        JButton switchButton = new JButton("Đổi môi trường");
-        Role role = Session.getRole();
-        boolean canSwitch = role == Role.ADMIN || role == Role.IT;
-        switchButton.setEnabled(canSwitch);
-        if (!canSwitch) {
-            switchButton.setToolTipText(
-                    "Chỉ Quản trị hệ thống và Công nghệ thông tin được đổi môi trường");
-        }
-
-        JButton logoutButton = new JButton("Đăng xuất");
-        JButton exitButton = new JButton("Thoát");
-
-        JPanel sessionButtons = new JPanel(
-                new FlowLayout(FlowLayout.RIGHT, 8, 0)
-        );
-        sessionButtons.add(environmentBadge);
-        sessionButtons.add(switchButton);
-        sessionButtons.add(logoutButton);
-        sessionButtons.add(exitButton);
-
-        headerPanel.add(titlePanel, BorderLayout.CENTER);
-        headerPanel.add(sessionButtons, BorderLayout.EAST);
-
-        mainPanel.add(headerPanel, BorderLayout.NORTH);
-
-        // Các nút chức năng, bật/tắt theo vai trò đang đăng nhập
-        // Chỉ hiện các chức năng vai trò hiện tại được dùng.
-        JPanel menuPanel = new JPanel(new GridLayout(0, 2, 16, 16));
-        menuPanel.setBorder(new EmptyBorder(10, 0, 10, 0));
+        JLabel navCaption = new JLabel("KHÔNG GIAN LÀM VIỆC");
+        navCaption.setFont(new Font("SansSerif", Font.BOLD, 10));
+        navCaption.setForeground(UIManager.getColor("Label.disabledForeground"));
+        navCaption.setBorder(new EmptyBorder(4, 8, 10, 8));
+        navCaption.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sidebar.add(navCaption);
 
         for (Feature feature : Feature.values()) {
-            if (Session.canAccess(feature)) {
-                addMenuButton(menuPanel, feature);
-            }
+            // Hộp thư được đặt trên thanh thao tác phía trên, không lặp lại ở sidebar.
+            if (feature == Feature.NOTIFICATION || !Session.canAccess(feature)) continue;
+            JButton navButton = new JButton(feature.getTitle());
+            navButton.setHorizontalAlignment(SwingConstants.LEFT);
+            navButton.setAlignmentX(Component.LEFT_ALIGNMENT);
+            navButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 42));
+            navButton.setPreferredSize(new Dimension(190, 42));
+            navButton.setFocusPainted(false);
+            navButton.setBorder(new EmptyBorder(8, 12, 8, 12));
+            navButton.setOpaque(true);
+            navigationButtons.put(feature, navButton);
+            navButton.addActionListener(e -> openFeature(feature));
+            sidebar.add(navButton);
+            sidebar.add(Box.createVerticalStrut(5));
         }
+        sidebar.add(Box.createVerticalGlue());
+        root.add(sidebar, BorderLayout.WEST);
 
-        if (menuPanel.getComponentCount() == 0) {
-            menuPanel.setLayout(new BorderLayout());
-            menuPanel.add(new JLabel(
-                    "Tài khoản chưa được cấp chức năng nào.",
-                    SwingConstants.CENTER));
+        // Khu vực nội dung chính theo cấu trúc dashboard: header, module và thông tin phiên.
+        JPanel workspace = new JPanel(new BorderLayout(18, 18));
+        workspace.setBorder(new EmptyBorder(22, 26, 18, 26));
+        workspace.setBackground(surface);
+        root.add(workspace, BorderLayout.CENTER);
+
+        JPanel header = new JPanel(new BorderLayout(16, 8));
+        header.setOpaque(false);
+        JPanel heading = new JPanel();
+        heading.setOpaque(false);
+        heading.setLayout(new BoxLayout(heading, BoxLayout.Y_AXIS));
+        JLabel title = new JLabel("Chào mừng, " + resolveWelcomeName());
+        title.setFont(new Font("SansSerif", Font.BOLD, 25));
+        title.setForeground(foreground);
+        JLabel subtitle = new JLabel("Trung tâm điều hành hệ thống nhân sự và tiền lương");
+        subtitle.setFont(new Font("SansSerif", Font.PLAIN, 13));
+        subtitle.setForeground(UIManager.getColor("Label.disabledForeground"));
+        subtitle.setBorder(new EmptyBorder(7, 0, 0, 0));
+        heading.add(title);
+        heading.add(subtitle);
+        header.add(heading, BorderLayout.CENTER);
+
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        actions.setOpaque(false);
+        environmentBadge.setOpaque(true);
+        environmentBadge.setForeground(Color.WHITE);
+        environmentBadge.setFont(new Font("SansSerif", Font.BOLD, 12));
+        environmentBadge.setBorder(new EmptyBorder(7, 11, 7, 11));
+        JButton switchButton = new JButton("Đổi môi trường");
+        Role role = Session.getRole();
+        boolean canSwitch = role == Role.IT;
+        switchButton.setEnabled(canSwitch);
+        if (!canSwitch) switchButton.setToolTipText("Chỉ tài khoản IT được đổi môi trường");
+        JButton inboxButton = new JButton("Hộp thư");
+        inboxButton.setToolTipText("Mở hộp thư nội bộ");
+        inboxButton.addActionListener(e -> openFeature(Feature.NOTIFICATION));
+        JButton logoutButton = new JButton("Đăng xuất");
+        JButton exitButton = new JButton("Thoát");
+        if (canSwitch) {
+            actions.add(environmentBadge);
+            actions.add(switchButton);
         }
-
-        // Ít chức năng thì giữ ô nút vừa phải, không kéo dãn kín màn hình.
-        if (menuPanel.getComponentCount() <= 2) {
-            JPanel top = new JPanel(new BorderLayout());
-            menuPanel.setPreferredSize(new Dimension(0, 170));
-            top.add(menuPanel, BorderLayout.NORTH);
-            mainPanel.add(top, BorderLayout.CENTER);
-        } else {
-            mainPanel.add(menuPanel, BorderLayout.CENTER);
+        if (Session.canAccess(Feature.NOTIFICATION)) {
+            // Với IT: Hộp thư nằm giữa Đổi môi trường và Đăng xuất.
+            // Với các vai trò khác: Hộp thư nằm ngay bên trái Đăng xuất.
+            actions.add(inboxButton);
         }
+        actions.add(logoutButton);
+        actions.add(exitButton);
+        header.add(actions, BorderLayout.EAST);
+        workspace.add(header, BorderLayout.NORTH);
 
-        // Thanh trạng thái
+        // Vùng trung tâm dùng để hiển thị trực tiếp module được chọn.
+        // Không còn khu vực "Truy cập chức năng" dạng thẻ hoặc cửa sổ module riêng.
+        JPanel content = new JPanel(new BorderLayout(18, 0));
+        content.setOpaque(false);
+        JPanel center = new JPanel(new BorderLayout(0, 12));
+        center.setOpaque(false);
+        activeModuleTitle.setFont(new Font("SansSerif", Font.BOLD, 17));
+        activeModuleTitle.setForeground(foreground);
+        activeModuleTitle.setBorder(new EmptyBorder(0, 2, 2, 0));
+        center.add(activeModuleTitle, BorderLayout.NORTH);
+        moduleHost.setBackground(UIManager.getColor("Panel.background"));
+        moduleHost.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(border), new EmptyBorder(8, 8, 8, 8)));
+        JLabel emptyState = new JLabel("Chọn một chức năng ở mục Không gian làm việc để bắt đầu.",
+                SwingConstants.CENTER);
+        emptyState.setFont(new Font("SansSerif", Font.PLAIN, 14));
+        emptyState.setForeground(UIManager.getColor("Label.disabledForeground"));
+        moduleHost.add(emptyState, BorderLayout.CENTER);
+        center.add(moduleHost, BorderLayout.CENTER);
+        content.add(center, BorderLayout.CENTER);
+
+        // Giữ nguyên thông tin phiên làm việc ở cột phải như bố cục trước.
+        JPanel sessionCard = new JPanel();
+        sessionCard.setLayout(new BoxLayout(sessionCard, BoxLayout.Y_AXIS));
+        sessionCard.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(border), new EmptyBorder(16, 16, 16, 16)));
+        sessionCard.setPreferredSize(new Dimension(190, 180));
+        sessionCard.setBackground(UIManager.getColor("Panel.background"));
+        JLabel sessionTitle = new JLabel("Phiên làm việc");
+        sessionTitle.setFont(new Font("SansSerif", Font.BOLD, 16));
+        JLabel userLabel = new JLabel("Tài khoản: " + Session.getUsername());
+        JLabel roleLabel = new JLabel("Vai trò: " + Session.getRole().getLabel());
+        JLabel envLabel = new JLabel("Môi trường dữ liệu:");
+        boolean isIT = Session.getRole() == Role.IT;
+        envLabel.setVisible(isIT);
+        for (JLabel label : new JLabel[]{userLabel, roleLabel, envLabel}) {
+            label.setFont(new Font("SansSerif", Font.PLAIN, 12));
+            label.setBorder(new EmptyBorder(10, 0, 0, 0));
+        }
+        sessionCard.add(sessionTitle);
+        sessionCard.add(userLabel);
+        sessionCard.add(roleLabel);
+        sessionCard.add(envLabel);
+        JLabel envValue = new JLabel();
+        envValue.setFont(new Font("SansSerif", Font.BOLD, 12));
+        envValue.setBorder(new EmptyBorder(4, 0, 0, 0));
+        envValue.setVisible(isIT);
+        sessionCard.add(envValue);
+        sidebar.add(Box.createVerticalStrut(12));
+        sessionCard.setAlignmentX(Component.LEFT_ALIGNMENT);
+        sessionCard.setMaximumSize(new Dimension(Integer.MAX_VALUE, 190));
+        sidebar.add(sessionCard);
+        workspace.add(content, BorderLayout.CENTER);
+
         refreshEnvironmentDisplay();
-        statusLabel.setBorder(new EmptyBorder(8, 0, 0, 0));
-
-        mainPanel.add(statusLabel, BorderLayout.SOUTH);
-
-        switchButton.addActionListener(e -> switchEnvironment());
-
-        // Báo "đang trực tuyến" định kỳ; xóa khi đóng Dashboard (đăng xuất/thoát/đóng cửa sổ).
+        envValue.setText(environmentBadge.getText());
+        switchButton.addActionListener(e -> {
+            switchEnvironment();
+            envValue.setText(environmentBadge.getText());
+        });
         sendPresence(true);
         heartbeat.start();
         addWindowListener(new java.awt.event.WindowAdapter() {
-            @Override
-            public void windowClosing(java.awt.event.WindowEvent e) {
-                stopPresence();
-            }
+            @Override public void windowClosing(java.awt.event.WindowEvent e) { stopPresence(); }
         });
-
         logoutButton.addActionListener(e -> logout());
         exitButton.addActionListener(e -> exitApplication());
-
         setJMenuBar(buildMenuBar(canSwitch));
     }
 
@@ -196,8 +270,10 @@ public class DashboardFrame extends JFrame {
                 java.awt.event.KeyEvent.VK_Q, ctrl));
         exitItem.addActionListener(e -> exitApplication());
 
-        systemMenu.add(switchItem);
-        systemMenu.addSeparator();
+        if (canSwitch) {
+            systemMenu.add(switchItem);
+            systemMenu.addSeparator();
+        }
         systemMenu.add(logoutItem);
         systemMenu.add(exitItem);
 
@@ -206,7 +282,8 @@ public class DashboardFrame extends JFrame {
 
         int shortcut = 0;
         for (Feature feature : Feature.values()) {
-            if (!Session.canAccess(feature)) {
+            // Hộp thư đã có nút truy cập riêng trên thanh header.
+            if (feature == Feature.NOTIFICATION || !Session.canAccess(feature)) {
                 continue;
             }
             JMenuItem item = new JMenuItem(feature.getTitle());
@@ -280,10 +357,10 @@ public class DashboardFrame extends JFrame {
         statusLabel.setText(buildStatusText());
     }
 
-    /** Chuyển sang môi trường còn lại; chỉ Admin/IT, đóng mọi cửa sổ chức năng. */
+    /** Chuyển môi trường; chỉ IT được dùng SANDBOX để kiểm thử. */
     private void switchEnvironment() {
         Role role = Session.getRole();
-        if (role != Role.ADMIN && role != Role.IT) {
+        if (role != Role.IT) {
             JOptionPane.showMessageDialog(this,
                     "Bạn không có quyền đổi môi trường dữ liệu.",
                     "Không đủ quyền", JOptionPane.WARNING_MESSAGE);
@@ -296,24 +373,8 @@ public class DashboardFrame extends JFrame {
 
         char[] password = new char[0];
         try {
-            if (target == DatabaseEnvironment.PRIMARY) {
-                JPasswordField field = new JPasswordField(20);
-                int ok = JOptionPane.showConfirmDialog(this,
-                        new Object[]{"Nhập mật khẩu truy cập dữ liệu gốc:", field},
-                        "Chuyển sang Primary", JOptionPane.OK_CANCEL_OPTION,
-                        JOptionPane.PLAIN_MESSAGE);
-                password = field.getPassword();
-                field.setText("");
-                if (ok != JOptionPane.OK_OPTION) {
-                    return;
-                }
-                if (!DBConnection.verifyPrimaryAccess(password)) {
-                    JOptionPane.showMessageDialog(this,
-                            "Mật khẩu truy cập dữ liệu gốc không chính xác.",
-                            "Không được phép truy cập", JOptionPane.ERROR_MESSAGE);
-                    return;
-                }
-            }
+            // Quyền chuyển môi trường được kiểm soát bằng role IT đã xác thực.
+            // Không yêu cầu mật khẩu DB thứ hai khi quay lại PRIMARY.
 
             try (Connection ignored = DBConnection.getConnection(target)) {
                 // xác nhận DB tồn tại và kết nối được
@@ -350,9 +411,9 @@ public class DashboardFrame extends JFrame {
 
         DatabaseEnvironment env = Session.getDatabaseEnvironment();
         String environment = env == null ? "Chưa chọn DB" : env.getLabel() + " (" + env.getDatabaseName() + ")";
-        return "Người dùng: " + Session.getUsername()
-                + "  |  Vai trò: " + Session.getRole().getLabel()
-                + "  |  Môi trường: " + environment;
+        String base = "Người dùng: " + Session.getUsername()
+                + "  |  Vai trò: " + Session.getRole().getLabel();
+        return Session.getRole() == Role.IT ? base + "  |  Môi trường: " + environment : base;
     }
 
     private void addMenuButton(JPanel menuPanel, Feature feature) {
@@ -379,7 +440,7 @@ public class DashboardFrame extends JFrame {
     }
 
     private void openFeature(Feature feature) {
-        // Kiểm tra lại ở đây phòng khi hàm được gọi từ nơi khác ngoài nút.
+        // Kiểm tra quyền ở cả điểm điều hướng và trước khi dựng nội dung.
         if (!Session.canAccess(feature)) {
             JOptionPane.showMessageDialog(
                     this,
@@ -391,19 +452,55 @@ public class DashboardFrame extends JFrame {
         }
 
         JFrame frame = openFrames.get(feature);
-
-        if (frame != null && frame.isDisplayable()) {
-            if (frame.getState() == Frame.ICONIFIED) {
-                frame.setState(Frame.NORMAL);
-            }
-            frame.toFront();
-            frame.requestFocus();
-            return;
+        if (frame == null) {
+            frame = createFrame(feature);
+            openFrames.put(feature, frame);
         }
 
-        frame = createFrame(feature);
-        openFrames.put(feature, frame);
-        frame.setVisible(true);
+        // Lấy phần nội dung của JFrame nghiệp vụ và gắn vào vùng trung tâm Dashboard.
+        // JFrame chỉ được dùng như bộ khởi tạo form; không hiển thị cửa sổ độc lập.
+        Container moduleContent = frame.getContentPane();
+        activeModuleTitle.setText(feature.getTitle());
+        updateSelectedNavigation(feature);
+        moduleContent.setPreferredSize(new Dimension(
+                Math.max(700, frame.getWidth() - 40),
+                Math.max(420, frame.getHeight() - 80)));
+        moduleHost.removeAll();
+        // ReportFrame owns a filter/type/table layout of its own. The generic
+        // module rearranger mistakes its "Loại báo cáo" panel for an info form.
+        if (feature != Feature.NOTIFICATION && feature != Feature.REPORT) {
+            ModuleLayout.apply(moduleContent);
+        }
+        moduleHost.add(moduleContent, BorderLayout.CENTER);
+        moduleHost.revalidate();
+        moduleHost.repaint();
+    }
+
+    /** Giữ dấu hiệu module hiện hành độc lập với trạng thái focus của nút. */
+    private void updateSelectedNavigation(Feature selected) {
+        Color selectedBackground = UIManager.getColor("List.selectionBackground");
+        Color selectedForeground = UIManager.getColor("List.selectionForeground");
+        Color normalBackground = UIManager.getColor("Button.background");
+        Color normalForeground = UIManager.getColor("Button.foreground");
+        Color borderColor = UIManager.getColor("Component.borderColor");
+        if (selectedBackground == null) selectedBackground = new Color(220, 235, 250);
+        if (normalBackground == null) normalBackground = UIManager.getColor("Panel.background");
+        if (normalForeground == null) normalForeground = Color.DARK_GRAY;
+        if (selectedForeground == null) selectedForeground = normalForeground;
+        if (borderColor == null) borderColor = Color.LIGHT_GRAY;
+
+        for (Map.Entry<Feature, JButton> entry : navigationButtons.entrySet()) {
+            boolean active = entry.getKey() == selected;
+            JButton button = entry.getValue();
+            button.setBackground(active ? selectedBackground : normalBackground);
+            button.setForeground(active ? selectedForeground : normalForeground);
+            button.setBorder(active
+                    ? BorderFactory.createCompoundBorder(
+                            BorderFactory.createLineBorder(selectedBackground.darker()),
+                            new EmptyBorder(7, 11, 7, 11))
+                    : new EmptyBorder(8, 12, 8, 12));
+            button.putClientProperty("JButton.selected", active);
+        }
     }
 
     private JFrame createFrame(Feature feature) {
@@ -424,6 +521,8 @@ public class DashboardFrame extends JFrame {
                 return new CatalogFrame();
             case PROFILE:
                 return new ProfileFrame();
+            case NOTIFICATION:
+                return new NotificationFrame();
             default:
                 throw new IllegalArgumentException(
                     "Chưa có màn hình cho chức năng: " + feature
@@ -432,9 +531,28 @@ public class DashboardFrame extends JFrame {
     }
 
     private void closeModuleWindows() {
+        moduleHost.removeAll();
+        moduleHost.revalidate();
+        moduleHost.repaint();
         for (JFrame frame : openFrames.values()) {
             frame.dispose();
         }
         openFrames.clear();
     }
+
+    /** Ưu tiên họ tên nhân viên liên kết; tài khoản độc lập dùng username làm dự phòng. */
+    private String resolveWelcomeName() {
+        String username = Session.getUsername();
+        try {
+            String employeeName = AccountDAO.findEmployeeNameByUsername(username);
+            if (employeeName != null && !employeeName.trim().isEmpty()) {
+                return employeeName.trim();
+            }
+        } catch (SQLException ex) {
+            // Không chặn việc mở Dashboard chỉ vì không truy xuất được tên hiển thị.
+            ex.printStackTrace();
+        }
+        return username == null ? "" : username;
+    }
+
 }

@@ -39,6 +39,7 @@ public class ProfileFrame extends JFrame {
         JPanel main = new JPanel(new BorderLayout(10, 10));
         main.setBorder(new EmptyBorder(14, 16, 14, 16));
         setContentPane(main);
+        UITheme.applyWhenReady(this);
 
         JButton back = new JButton("Quay lại");
         back.addActionListener(e -> dispose());

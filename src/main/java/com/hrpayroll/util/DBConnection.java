@@ -5,11 +5,9 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
-import java.util.Arrays;
 import java.util.Properties;
 
 /** Kết nối tới DB được chọn trong phiên; DAO không cần viết riêng cho từng môi trường. */
@@ -51,16 +49,6 @@ public final class DBConnection {
         }
     }
 
-    /** Kiểm tra mật khẩu mở môi trường dữ liệu gốc; đây là lớp chặn trong ứng dụng demo. */
-    public static boolean verifyPrimaryAccess(char[] candidate) throws SQLException {
-        if (candidate == null || candidate.length == 0) return false;
-        String expected = required(loadConfig(), "db.primary.access.password");
-        byte[] a = new String(candidate).getBytes(StandardCharsets.UTF_8);
-        byte[] b = expected.getBytes(StandardCharsets.UTF_8);
-        try { return MessageDigest.isEqual(a, b); }
-        finally { Arrays.fill(a, (byte) 0); Arrays.fill(b, (byte) 0); }
-    }
-
     private static synchronized Properties loadConfig() throws SQLException {
         if (config != null) return config;
         try (InputStream in = DBConnection.class.getClassLoader().getResourceAsStream(CONFIG_FILE)) {
@@ -68,7 +56,6 @@ public final class DBConnection {
             Properties p = new Properties();
             p.load(new InputStreamReader(in, StandardCharsets.UTF_8));
             required(p, "db.user");
-            required(p, "db.primary.access.password");
             config = p;
             return config;
         } catch (IOException e) { throw new SQLException("Không đọc được db.properties.", e); }

@@ -78,6 +78,7 @@ public final class AttendanceRecord {
         return overtimeHours;
     }
 
+
     public String getNote() {
         return note;
     }

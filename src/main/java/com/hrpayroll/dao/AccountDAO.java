@@ -43,6 +43,20 @@ public final class AccountDAO {
         }
     }
 
+    /** Tên nhân viên gắn với tài khoản; null nếu tài khoản không liên kết nhân viên. */
+    public static String findEmployeeNameByUsername(String username) throws SQLException {
+        String sql = "SELECT e.full_name FROM accounts a "
+                + "LEFT JOIN employees e ON e.employee_id = a.employee_id "
+                + "WHERE a.username = ?";
+        try (Connection c = DBConnection.getConnection();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, username);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString("full_name") : null;
+            }
+        }
+    }
+
     public static List<Account> findAll() throws SQLException {
         String sql = "SELECT a.username, e.employee_code, a.role, a.account_status, "
                 + "DATE(a.created_at) AS created_date, a.last_login_at "

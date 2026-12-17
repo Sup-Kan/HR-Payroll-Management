@@ -1,10 +1,5 @@
 # Sao chép file này thành db.properties trong src/main/resources.
-# Không commit db.properties vì file đó chứa mật khẩu cá nhân.
 db.host=localhost
 db.port=3306
 db.user=root
 db.password=
-
-# Mật khẩu mẫu để mở môi trường dữ liệu gốc: Primary@2026
-# Hãy đặt mật khẩu riêng trong db.properties; không ghi mật khẩu thật tại đây.
-db.primary.access.password=

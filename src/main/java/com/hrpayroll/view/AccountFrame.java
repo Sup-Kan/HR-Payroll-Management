@@ -147,6 +147,7 @@ public class AccountFrame extends JFrame {
         JPanel mainPanel = new JPanel(new BorderLayout(12, 12));
         mainPanel.setBorder(new EmptyBorder(16, 18, 16, 18));
         setContentPane(mainPanel);
+        UITheme.applyWhenReady(this);
 
         JLabel titleLabel = new JLabel("QUẢN LÝ TÀI KHOẢN VÀ PHÂN QUYỀN");
         titleLabel.setFont(new Font("SansSerif", Font.BOLD, 22));

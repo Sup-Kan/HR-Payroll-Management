@@ -29,7 +29,7 @@ COLUMNS = {
     'departments': ['department_code', 'department_name', 'description'],
     'positions': ['position_code', 'position_name', 'base_salary', 'allowance_amount', 'description', 'department_id'],
     'employees': ['employee_code', 'full_name', 'date_of_birth', 'gender', 'phone', 'address',
-                  'department_id', 'position_id', 'hire_date', 'employment_status'],
+                  'department_id', 'position_id', 'hire_date', 'employment_status', 'email'],
     'payroll_settings': ['setting_id', 'standard_workdays_per_month', 'standard_hours_per_day',
                          'insurance_rate', 'income_tax_rate'],
     'attendance': ['employee_id', 'work_date', 'time_in', 'time_out', 'work_hours', 'overtime_hours',
@@ -83,6 +83,20 @@ def build_sql(db, blocks):
     return '\n'.join(out) + '\n'
 
 
+def insert_statements(table, columns, rows, batch_size=200):
+    """Split large seed inserts into packets suitable for MySQL defaults."""
+    statements = []
+    for start in range(0, len(rows), batch_size):
+        chunk = rows[start:start + batch_size]
+        values = ',\n'.join(
+            '(' + ', '.join(literal(value) for value in row) + ')'
+            for row in chunk
+        )
+        statements.append('INSERT INTO %s (%s) VALUES\n%s;' %
+                          (table, ', '.join(columns), values))
+    return statements
+
+
 def main():
     blocks, counts = [], {}
     for table in ORDER:
@@ -96,9 +110,8 @@ def main():
         counts[table] = len(rows)
         if not rows:
             continue
-        lines = ',\n'.join('(' + ', '.join(literal(v) for v in row) + ')' for row in rows)
-        blocks.append('INSERT INTO %s (%s) VALUES\n%s;\n'
-                      % (table, ', '.join(COLUMNS[table]), lines))
+        blocks.extend(statement + '\n' for statement in
+                       insert_statements(table, COLUMNS[table], rows))
     for folder, db in ENVIRONMENTS:
         target = os.path.join(DB_DIR, folder, 'seed.sql')
         with open(target, 'w', encoding='utf-8', newline='\n') as f:

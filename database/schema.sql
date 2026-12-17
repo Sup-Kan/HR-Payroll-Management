@@ -1,3 +1,0 @@
--- Schema chính thức đã được gộp vào hai script môi trường.
--- Hãy sử dụng database/primary/hr_payroll_primary.sql hoặc
--- database/sandbox/hr_payroll_sandbox.sql.

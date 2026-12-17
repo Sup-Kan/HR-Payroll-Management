@@ -12,6 +12,7 @@ DROP TABLE IF EXISTS payroll_periods;
 DROP TABLE IF EXISTS payroll_settings;
 DROP TABLE IF EXISTS decisions;
 DROP TABLE IF EXISTS attendance;
+DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS accounts;
 DROP TABLE IF EXISTS employees;
 DROP TABLE IF EXISTS positions;

@@ -45,6 +45,8 @@ public class ReportFrame extends JFrame {
     private JTextField keywordField;
     private JButton filterButton;
     private JButton refreshButton;
+    private JButton filterToggleButton;
+    private JPanel filterFieldsPanel;
     private JButton backButton;
 
     private JScrollPane tableScrollPane;
@@ -71,6 +73,7 @@ public class ReportFrame extends JFrame {
         JPanel mainPanel = new JPanel(new BorderLayout(12, 12));
         mainPanel.setBorder(new EmptyBorder(16, 18, 16, 18));
         setContentPane(mainPanel);
+        UITheme.applyWhenReady(this);
 
         JLabel titleLabel = new JLabel("BÁO CÁO, THỐNG KÊ");
         titleLabel.setFont(new Font("SansSerif", Font.BOLD, 22));
@@ -142,20 +145,41 @@ public class ReportFrame extends JFrame {
         filterButton = new JButton("Tìm kiếm / Lọc");
         refreshButton = new JButton("Làm mới");
 
-        JPanel filterPanel = new JPanel(
-            new FlowLayout(FlowLayout.LEFT, 8, 6)
+        // Các trường lọc tự xuống dòng theo chiều rộng thực tế của cửa sổ.
+        filterFieldsPanel = new JPanel(
+            new WrapLayout(FlowLayout.LEFT, 8, 6)
         );
-        filterPanel.setBorder(BorderFactory.createTitledBorder("Bộ lọc"));
-        filterPanel.add(new JLabel("Tháng:"));
-        filterPanel.add(monthCombo);
-        filterPanel.add(new JLabel("Năm:"));
-        filterPanel.add(yearCombo);
-        filterPanel.add(new JLabel("Phòng ban:"));
-        filterPanel.add(departmentCombo);
-        filterPanel.add(new JLabel("Từ khóa:"));
-        filterPanel.add(keywordField);
-        filterPanel.add(filterButton);
-        filterPanel.add(refreshButton);
+        filterFieldsPanel.add(new JLabel("Tháng:"));
+        filterFieldsPanel.add(monthCombo);
+        filterFieldsPanel.add(new JLabel("Năm:"));
+        filterFieldsPanel.add(yearCombo);
+        filterFieldsPanel.add(new JLabel("Phòng ban:"));
+        filterFieldsPanel.add(departmentCombo);
+        filterFieldsPanel.add(new JLabel("Từ khóa:"));
+        filterFieldsPanel.add(keywordField);
+
+        // Nhóm nút thao tác tách riêng để luôn hiển thị khi thu gọn bộ lọc.
+        JPanel filterActionsPanel = new JPanel(
+            new FlowLayout(FlowLayout.RIGHT, 8, 4)
+        );
+        filterActionsPanel.add(filterButton);
+        filterActionsPanel.add(refreshButton);
+
+        filterToggleButton = new JButton("Thu gọn ▲");
+        filterToggleButton.setToolTipText(
+            "Thu gọn hoặc mở rộng các điều kiện lọc"
+        );
+
+        JPanel filterHeaderPanel = new JPanel(new BorderLayout());
+        filterHeaderPanel.add(filterToggleButton, BorderLayout.EAST);
+
+        JPanel filterPanel = new JPanel(new BorderLayout(6, 4));
+        filterPanel.setBorder(
+            BorderFactory.createTitledBorder("Bộ lọc")
+        );
+        filterPanel.add(filterHeaderPanel, BorderLayout.NORTH);
+        filterPanel.add(filterFieldsPanel, BorderLayout.CENTER);
+        filterPanel.add(filterActionsPanel, BorderLayout.SOUTH);
 
         JPanel topPanel = new JPanel(new BorderLayout(8, 8));
         topPanel.add(headerPanel, BorderLayout.NORTH);
@@ -185,6 +209,93 @@ public class ReportFrame extends JFrame {
         mainPanel.add(bottomPanel, BorderLayout.SOUTH);
     }
 
+    /**
+     * FlowLayout có tính toán preferred height theo chiều rộng khả dụng.
+     * Nhờ đó JPanel cha có thể tăng chiều cao khi các trường lọc chuyển dòng.
+     */
+    private static class WrapLayout extends FlowLayout {
+
+        WrapLayout(int alignment, int horizontalGap, int verticalGap) {
+            super(alignment, horizontalGap, verticalGap);
+        }
+
+        @Override
+        public Dimension preferredLayoutSize(Container target) {
+            return layoutSize(target, true);
+        }
+
+        @Override
+        public Dimension minimumLayoutSize(Container target) {
+            Dimension minimum = layoutSize(target, false);
+            minimum.width -= (getHgap() + 1);
+            return minimum;
+        }
+
+        private Dimension layoutSize(Container target, boolean preferred) {
+            synchronized (target.getTreeLock()) {
+                int targetWidth = target.getSize().width;
+                Container parent = target.getParent();
+
+                if (targetWidth == 0 && parent != null) {
+                    targetWidth = parent.getSize().width;
+                }
+
+                if (targetWidth <= 0) {
+                    targetWidth = Integer.MAX_VALUE;
+                }
+
+                Insets insets = target.getInsets();
+                int horizontalInsets = insets.left + insets.right
+                    + getHgap() * 2;
+                int maxWidth = targetWidth - horizontalInsets;
+
+                Dimension dimension = new Dimension(0, 0);
+                int rowWidth = 0;
+                int rowHeight = 0;
+
+                for (Component component : target.getComponents()) {
+                    if (!component.isVisible()) {
+                        continue;
+                    }
+
+                    Dimension size = preferred
+                        ? component.getPreferredSize()
+                        : component.getMinimumSize();
+
+                    if (rowWidth > 0 && rowWidth + getHgap() + size.width
+                            > maxWidth) {
+                        addRow(dimension, rowWidth, rowHeight);
+                        rowWidth = 0;
+                        rowHeight = 0;
+                    }
+
+                    if (rowWidth > 0) {
+                        rowWidth += getHgap();
+                    }
+                    rowWidth += size.width;
+                    rowHeight = Math.max(rowHeight, size.height);
+                }
+
+                addRow(dimension, rowWidth, rowHeight);
+
+                dimension.width += horizontalInsets;
+                dimension.height += insets.top + insets.bottom
+                    + getVgap() * 2;
+
+                return dimension;
+            }
+        }
+
+        private void addRow(
+                Dimension dimension, int rowWidth, int rowHeight) {
+            dimension.width = Math.max(dimension.width, rowWidth);
+            if (dimension.height > 0) {
+                dimension.height += getVgap();
+            }
+            dimension.height += rowHeight;
+        }
+    }
+
     private void initEvents() {
         employeeButton.addActionListener(e -> selectType(ReportType.EMPLOYEE));
         attendanceButton.addActionListener(
@@ -193,17 +304,27 @@ public class ReportFrame extends JFrame {
         payrollButton.addActionListener(e -> selectType(ReportType.PAYROLL));
 
         filterButton.addActionListener(e -> generateReport());
+        filterToggleButton.addActionListener(e -> {
+            boolean expanded = filterFieldsPanel.isVisible();
+            filterFieldsPanel.setVisible(!expanded);
+            filterToggleButton.setText(
+                expanded ? "Mở rộng ▼" : "Thu gọn ▲"
+            );
+            filterToggleButton.setToolTipText(
+                expanded
+                    ? "Mở rộng các điều kiện lọc"
+                    : "Thu gọn các điều kiện lọc"
+            );
+            getContentPane().revalidate();
+            getContentPane().repaint();
+        });
         keywordField.addActionListener(e -> generateReport());
         monthCombo.addActionListener(e -> generateReport());
         yearCombo.addActionListener(e -> generateReport());
         departmentCombo.addActionListener(e -> generateReport());
 
         refreshButton.addActionListener(e -> {
-            keywordField.setText("");
-            departmentCombo.setSelectedIndex(0);
-            YearMonth latest = AttendanceDAO.latestPeriodOrNow();
-            monthCombo.setSelectedItem(latest.getMonthValue());
-            yearCombo.setSelectedItem(latest.getYear());
+            // Tải lại báo cáo theo đúng loại, kỳ và bộ lọc hiện tại.
             generateReport();
         });
 

@@ -4,6 +4,9 @@ import com.hrpayroll.model.Role;
 import com.hrpayroll.dao.AccountDAO;
 import java.sql.SQLException;
 import com.hrpayroll.util.Session;
+import com.hrpayroll.model.DatabaseEnvironment;
+import com.hrpayroll.util.DBConnection;
+import java.sql.Connection;
 
 import javax.swing.*;
 import javax.swing.border.EmptyBorder;
@@ -24,6 +27,7 @@ public class LoginFrame extends JFrame {
         JPanel mainPanel = new JPanel(new BorderLayout(12, 12));
         mainPanel.setBorder(new EmptyBorder(24, 32, 24, 32));
         setContentPane(mainPanel);
+        UITheme.applyWhenReady(this);
 
         JLabel titleLabel = new JLabel(
                 "ĐĂNG NHẬP HỆ THỐNG",
@@ -131,8 +135,19 @@ public class LoginFrame extends JFrame {
             }
             Session.login(username.trim(), role);
 
-            dispose();
-            new EnvironmentSelectionFrame().setVisible(true);
+            // Mọi vai trò nghiệp vụ đăng nhập vào PRIMARY. SANDBOX chỉ là môi trường
+            // kiểm thử độc lập mà tài khoản IT có thể chủ động chuyển sang từ Dashboard.
+            DatabaseEnvironment environment = DatabaseEnvironment.PRIMARY;
+            try (Connection ignored = DBConnection.getConnection(environment)) {
+                Session.setDatabaseEnvironment(environment);
+                dispose();
+                new DashboardFrame().setVisible(true);
+            } catch (SQLException ex) {
+                Session.logout();
+                JOptionPane.showMessageDialog(this,
+                        "Không thể mở môi trường dữ liệu chính: " + ex.getMessage(),
+                        "Lỗi kết nối", JOptionPane.ERROR_MESSAGE);
+            }
 
         } finally {
             java.util.Arrays.fill(password, '\0');

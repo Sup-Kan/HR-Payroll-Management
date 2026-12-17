@@ -1,67 +1,78 @@
-# Môi trường cơ sở dữ liệu
+# Cơ sở dữ liệu
 
-## Hai database
+Thư mục này chứa schema, dữ liệu mẫu và script khởi tạo MariaDB cho ứng dụng HR-Payroll-Management.
 
-- `primary`: database dữ liệu gốc (A). `sandbox`: database thử nghiệm (B), cùng cấu trúc và cùng dữ liệu khởi tạo.
-- Dữ liệu mẫu và cấu trúc chỉ có **một nguồn chung** cho cả hai môi trường: `schema/` (cấu trúc) và `data/` (dữ liệu). Muốn thêm/sửa/xóa dữ liệu mẫu, chỉ sửa file trong `data/`.
-- Code DAO phải gọi `DBConnection.getConnection()` để tự động thao tác trên môi trường đã chọn trong phiên, không viết logic riêng cho primary hoặc sandbox.
+## PRIMARY và SANDBOX
+
+- **`hr_payroll_primary` là bắt buộc.** Ứng dụng xác thực tài khoản và kết nối vào PRIMARY khi đăng nhập, với mọi vai trò. Hãy tạo database này và nạp dữ liệu mẫu để dùng các tài khoản demo.
+- **`hr_payroll_sandbox` là tùy chọn.** Chỉ cần tạo khi muốn tài khoản có vai trò `IT` chuyển sang môi trường thử nghiệm từ Dashboard. Nếu chưa có SANDBOX, ứng dụng vẫn đăng nhập và hoạt động trên PRIMARY; chức năng chuyển sang SANDBOX sẽ không dùng được.
+- Hai database độc lập. Thay đổi dữ liệu ở môi trường này không tự sao chép sang môi trường kia.
 
 ## Cấu trúc thư mục
 
-- `schema/`: 9 file `CREATE TABLE`, một file mỗi bảng.
-- `data/`: dữ liệu mẫu: 8 file `.csv` và `accounts.sql` (chứa hash BCrypt). CSV không có dòng tiêu đề; tên cột từng file ghi ở `data/README.md`. `\N` nghĩa là NULL. `payroll_details.csv` rỗng.
-- `primary/hr_payroll_primary.sql`, `sandbox/hr_payroll_sandbox.sql`: chỉ tạo database và 9 bảng (có `DROP TABLE` trước), **không có dữ liệu**. Phần `CREATE TABLE` trong hai file này sinh từ `schema/`; khi sửa cấu trúc bảng, sửa cả `schema/` và hai file này.
-- `primary/seed.sql`, `sandbox/seed.sql`: dữ liệu mẫu dạng `INSERT`, sinh tự động từ `data/` bằng `tools/build_seed.py`.
-- `tools/build_seed.py`: script sinh `seed.sql` (Python 3, không cần thư viện ngoài).
-- `primary/install.sql`, `sandbox/install.sql`: tạo database, bảng, nhập dữ liệu từ `data/`, kiểm tra và báo kết quả (dòng lệnh).
-- `primary/reset.sql`, `sandbox/reset.sql`: chỉ xóa các bảng trong đúng database của môi trường đó; không xóa database, không động tới môi trường còn lại.
-- `legacy/`: bản script gộp cũ có cả dữ liệu `INSERT`, giữ để đối chiếu; có thể xóa sau khi đã khởi tạo thành công.
+- `schema/`: định nghĩa các bảng MariaDB.
+- `data/`: nguồn dữ liệu mẫu, gồm CSV và `accounts.sql`. Xem [data/README.md](data/README.md) để biết thứ tự cột và quy ước dữ liệu.
+- `primary/`, `sandbox/`: script khởi tạo riêng cho từng database.
+- `migrations/`: cập nhật cấu trúc database đã có.
+- `tools/build_seed.py`: tạo các tệp `seed.sql` từ dữ liệu trong `data/`.
 
-Thứ tự tạo bảng: departments, positions, employees, accounts, attendance, decisions, payroll_settings, payroll_periods, payroll_details.
-Thứ tự nhập dữ liệu: departments, positions, employees, accounts, payroll_settings, attendance, decisions, payroll_periods, payroll_details.
+### Các script chính
 
-## Cách khởi tạo bằng phpMyAdmin (khuyên dùng)
+- `primary/install.sql`, `sandbox/install.sql`: tạo database, bảng và nạp dữ liệu mẫu qua dòng lệnh. Không tự xóa bảng trước; nếu bảng đã tồn tại, script có thể dừng do trùng bảng hoặc dữ liệu.
+- `primary/reset.sql`, `sandbox/reset.sql`: xóa toàn bộ bảng trong đúng database được chỉ định, không xóa database kia.
+- `primary/hr_payroll_primary.sql`, `sandbox/hr_payroll_sandbox.sql`: tạo database và cấu trúc bảng rỗng, **có lệnh xóa các bảng cũ**. Cần nạp thêm `seed.sql` tương ứng nếu cần dữ liệu mẫu. Không chạy trên dữ liệu cần giữ.
+- `primary/seed.sql`, `sandbox/seed.sql`: dữ liệu mẫu dạng INSERT, được sinh tự động. Không sửa trực tiếp; hãy sửa dữ liệu nguồn trong `data/` rồi chạy lại công cụ tạo seed.
 
-Nguồn dữ liệu duy nhất là `data/`. File `primary/seed.sql` và `sandbox/seed.sql` được **sinh tự động** từ đó bằng `tools/build_seed.py`, nên không sửa tay hai file này.
+## Khởi tạo bằng dòng lệnh
 
-Khởi tạo (làm cho từng môi trường):
-1. Tab **Import** ở trang chủ server (không chọn database): import `primary/hr_payroll_primary.sql` (tạo database và 9 bảng rỗng).
-2. Import tiếp `primary/seed.sql` (nhập toàn bộ dữ liệu mẫu theo đúng thứ tự khóa ngoại).
-3. Lặp lại với `sandbox/hr_payroll_sandbox.sql` rồi `sandbox/seed.sql`.
+Các lệnh phải chạy từ thư mục `database/`. Dùng MariaDB/MySQL client và bảo đảm tài khoản có quyền tạo database, bảng và nạp dữ liệu.
 
-Khi sửa/thêm/xóa dữ liệu mẫu:
-1. Sửa file trong `data/` (CSV mở được bằng Excel; giữ nguyên thứ tự cột, xem `data/README.md`; NULL viết là `\N`; lưu UTF-8).
-2. Chạy `python database/tools/build_seed.py` (cần Python 3).
-3. Import lại script cấu trúc rồi `seed.sql` của môi trường cần cập nhật. Script cấu trúc có `DROP TABLE` nên sẽ xóa dữ liệu hiện có.
+### Khởi tạo PRIMARY (cần thiết)
 
-Lưu ý khi sửa dữ liệu: khóa ngoại trong CSV dùng số thứ tự dòng (ví dụ `employee_id = 1` là dòng đầu của `employees.csv`). Chỉ thêm dòng mới ở cuối, không chèn giữa hoặc đổi thứ tự dòng của `departments`, `positions`, `employees`.
-
-Cách thay thế: nhập từng CSV vào từng bảng bằng phpMyAdmin (tab Import của bảng, định dạng CSV, escape `"`, điền ô "Column names" theo `data/README.md`). Cách này nhiều bước hơn và phải kiểm tra NULL sau khi nhập.
-
-## Cách khởi tạo bằng dòng lệnh (install.sql)
-
-Chạy từ thư mục `database/` (các đường dẫn `schema/` và `data/` tính từ đó):
-
-```
+```bash
 mysql --local-infile=1 -u root -p < primary/install.sql
+```
+
+### Khởi tạo SANDBOX (chỉ khi cần môi trường thử nghiệm)
+
+```bash
 mysql --local-infile=1 -u root -p < sandbox/install.sql
 ```
 
-Làm lại từ đầu: chạy `reset.sql` của môi trường đó rồi chạy lại `install.sql`.
+`install.sql` dùng `SOURCE` và `LOAD DATA LOCAL INFILE`. Client phải nhận tùy chọn `--local-infile=1`; phía MariaDB cũng cần bật `local_infile` (có thể kiểm tra bằng `SHOW VARIABLES LIKE 'local_infile';`). Nếu server chưa bật, quản trị viên database có thể bật cấu hình này. Hai lệnh trên là hai lần khởi tạo độc lập; không cần chạy lệnh SANDBOX để ứng dụng dùng PRIMARY.
 
-Yêu cầu:
-- `install.sql` dùng `LOAD DATA LOCAL INFILE`, nên cần bật `local_infile` ở server (`SET GLOBAL local_infile = 1;`) và truyền `--local-infile=1` cho client. phpMyAdmin không chạy được `SOURCE`; nếu chỉ có phpMyAdmin, dùng mục phía trên.
-- File CSV phải giữ ký tự xuống dòng LF (đã có `.gitattributes`). Nếu bị đổi sang CRLF, cột cuối mỗi dòng sẽ dính ký tự thừa.
-- `install.sql` không xóa bảng sẵn có. Nếu bảng đã tồn tại, nó sẽ báo lỗi; chạy `reset.sql` trước.
+### Khởi tạo bằng phpMyAdmin
 
-Cuối `install.sql` có bước kiểm tra: số dòng từng bảng, 11 khóa ngoại, số giá trị NULL ở `decisions.amount` và tên tiếng Việt (UTF-8). Dòng cuối ghi "KHOI TAO THANH CONG" nếu mọi hạng mục đều OK.
+Lặp lại các bước dưới đây cho môi trường cần tạo. Để chạy ứng dụng, chỉ làm cho PRIMARY; làm thêm cho SANDBOX nếu cần dùng thử:
 
-## Tài khoản mẫu
+1. Mở phpMyAdmin, chọn **Import** tại trang chủ server, chưa chọn database.
+2. Import `primary/hr_payroll_primary.sql` (hoặc script tương ứng trong `sandbox/`) để tạo database và bảng.
+3. Import `primary/seed.sql` (hoặc `sandbox/seed.sql`) để nạp dữ liệu mẫu.
 
-Có 50 tài khoản: 1 Admin, 5 HR, 5 Kế toán, 20 IT, 9 Bảo vệ, 6 Lao công, 4 Vận hành. Tất cả tài khoản mẫu dùng mật khẩu `HrDemo@2026` trong hash BCrypt. Chỉ dùng cho demo; đổi mật khẩu trước khi dùng dữ liệu thật.
+**Cảnh báo:** script `hr_payroll_*.sql` xóa các bảng cũ trong database đích trước khi tạo lại. Hãy sao lưu trước và chỉ dùng khi chấp nhận thay thế dữ liệu hiện có.
 
-Tên đăng nhập mẫu: `admin_demo` và các tài khoản theo tên nhân viên không dấu nối gạch dưới (ví dụ `tran_thu_ha`); xem `database/data/accounts.sql`.
+## Cập nhật dữ liệu mẫu
 
-## Lưu ý bảo mật quan trọng
+Các tệp seed được sinh từ `data/` bằng Python 3, không cần cài thư viện bổ sung. Từ thư mục gốc dự án, sau khi sửa CSV hoặc `data/accounts.sql`, chạy:
 
-Mật khẩu `db.primary.access.password` là lớp chặn ở giao diện ứng dụng, phù hợp mô phỏng yêu cầu chọn môi trường trong đồ án. Nếu cần bảo vệ dữ liệu gốc thực sự, phải tạo user MariaDB riêng cho primary và cấp quyền riêng (sandbox user không được có quyền trên primary). Không dùng chung tài khoản MariaDB `root` cho môi trường vận hành thật.
+```bash
+python database/tools/build_seed.py
+```
+
+Sau đó nhập lại seed của môi trường muốn cập nhật. Lưu ý seed chứa các lệnh INSERT: nếu bảng đã có dữ liệu tương ứng, có thể phát sinh lỗi trùng khóa. Muốn dựng lại toàn bộ dữ liệu mẫu, sao lưu dữ liệu cần giữ rồi tạo lại schema và nạp seed.
+
+CSV không có dòng tiêu đề; giữ đúng thứ tự cột được ghi trong [data/README.md](data/README.md), lưu UTF-8 và dùng `\N` cho NULL. Các khóa ngoại trong một số CSV dựa vào số thứ tự dòng của dữ liệu liên quan; không chèn dòng vào giữa hoặc sắp xếp lại các dòng đó.
+
+## Migration v10
+
+Database cũ được tạo trước thay đổi email và hộp thư cần áp dụng `migrations/v10_email_notifications.sql` một lần trên **mỗi database hiện có** mà bạn định sử dụng. Script chứa lệnh `USE` riêng cho PRIMARY và SANDBOX; đọc và chạy đúng phần tương ứng. Sao lưu trước khi cập nhật. Database mới khởi tạo bằng các script hiện tại đã có schema mới, không cần chạy migration này.
+
+## Tài khoản demo
+
+Dữ liệu mẫu có 50 tài khoản: 1 Admin, 5 HR, 5 Kế toán, 20 IT, 9 Bảo vệ, 6 Lao công và 4 Vận hành. Tên đăng nhập nằm trong `data/accounts.sql`; ví dụ `admin_demo`. Mật khẩu ban đầu là `HrDemo@2026` (được lưu dạng hash BCrypt trong database). Chỉ dùng tài khoản này cho demo; hãy thay thông tin xác thực trước khi dùng dữ liệu thật.
+
+## Kết nối ứng dụng và bảo mật
+
+Ứng dụng đọc thông tin kết nối từ `src/main/resources/db.properties`. Tài khoản MariaDB trong cấu hình phải có quyền truy cập `hr_payroll_primary`; chỉ cấp quyền với `hr_payroll_sandbox` nếu cần dùng môi trường đó. Không cần một tệp cấu hình riêng cho SANDBOX vì ứng dụng chọn database theo môi trường trong phiên.
+
+Phân quyền chuyển môi trường trong ứng dụng không thay thế quyền bảo vệ dữ liệu của MariaDB. Khi vận hành với dữ liệu thật, hãy dùng tài khoản MariaDB riêng với quyền tối thiểu cần thiết, tránh dùng `root`, và bảo vệ thông tin trong `db.properties`.

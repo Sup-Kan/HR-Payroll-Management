@@ -9,7 +9,8 @@ public enum Feature {
     REPORT("Báo cáo, thống kê", "Tổng hợp dữ liệu hệ thống"),
     ACCOUNT("Quản lý tài khoản", "Tài khoản người dùng"),
     CATALOG("Quản lý danh mục", "Phòng ban và chức vụ"),
-    PROFILE("Thông tin cá nhân", "Hồ sơ, chấm công, lương của bạn");
+    PROFILE("Thông tin cá nhân", "Hồ sơ, chấm công, lương của bạn"),
+    NOTIFICATION("Hộp thư", "Soạn, gửi và quản lý thư nội bộ");
 
     private final String title;
     private final String description;

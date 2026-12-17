@@ -82,6 +82,48 @@ public final class AttendanceDAO {
         return list;
     }
 
+    /** Tải lại riêng các bản ghi của ngày đang xem. */
+    public static List<AttendanceRecord> findByDate(LocalDate date) throws SQLException {
+        return findByRange(date, date);
+    }
+
+    /** Tải lại riêng các bản ghi trong tháng đang xem. */
+    public static List<AttendanceRecord> findByPeriod(YearMonth period) throws SQLException {
+        return findByRange(period.atDay(1), period.atEndOfMonth());
+    }
+
+    private static List<AttendanceRecord> findByRange(
+            LocalDate start, LocalDate end) throws SQLException {
+        String sql =
+            "SELECT e.employee_code, e.full_name, a.work_date, "
+            + "a.time_in, a.time_out, a.attendance_status, "
+            + "a.work_hours, a.overtime_hours, a.note, a.approval_status "
+            + "FROM attendance a JOIN employees e ON e.employee_id = a.employee_id "
+            + "WHERE a.work_date BETWEEN ? AND ? "
+            + "ORDER BY a.work_date, e.employee_code";
+        List<AttendanceRecord> list = new ArrayList<>();
+        try (Connection c = DBConnection.getConnection();
+                PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setDate(1, Date.valueOf(start));
+            ps.setDate(2, Date.valueOf(end));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Time in = rs.getTime(4);
+                    Time out = rs.getTime(5);
+                    AttendanceRecord record = new AttendanceRecord(
+                        rs.getString(1), rs.getString(2), rs.getDate(3).toLocalDate(),
+                        in == null ? null : in.toLocalTime(),
+                        out == null ? null : out.toLocalTime(),
+                        AttendanceType.valueOf(rs.getString(6)),
+                        rs.getDouble(7), rs.getDouble(8), rs.getString(9));
+                    if ("CONFIRMED".equals(rs.getString(10))) record.confirm();
+                    list.add(record);
+                }
+            }
+        }
+        return list;
+    }
+
     /**
      * Kỳ (tháng/năm) có bản ghi chấm công gần nhất; nếu chưa có dữ liệu thì
      * trả về tháng hiện tại. Dùng làm kỳ mặc định cho các màn hình theo kỳ.

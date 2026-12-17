@@ -103,6 +103,7 @@ public class PayrollFrame extends JFrame {
         JPanel mainPanel = new JPanel(new BorderLayout(12, 12));
         mainPanel.setBorder(new EmptyBorder(16, 18, 16, 18));
         setContentPane(mainPanel);
+        UITheme.applyWhenReady(this);
 
         JLabel titleLabel = new JLabel("QUẢN LÝ TIỀN LƯƠNG");
         titleLabel.setFont(new Font("SansSerif", Font.BOLD, 22));
@@ -154,22 +155,33 @@ public class PayrollFrame extends JFrame {
 
         selectPeriodButton = new JButton("Chọn kỳ lương");
 
-        JPanel periodPanel = new JPanel(
-            new FlowLayout(FlowLayout.LEFT, 8, 6)
-        );
+        JPanel periodPanel = new JPanel(new GridBagLayout());
         periodPanel.setBorder(
             BorderFactory.createTitledBorder("Kỳ lương và cấu hình tỷ lệ")
         );
-        periodPanel.add(new JLabel("Tháng:"));
-        periodPanel.add(monthCombo);
-        periodPanel.add(new JLabel("Năm:"));
-        periodPanel.add(yearCombo);
-        periodPanel.add(selectPeriodButton);
-        periodPanel.add(Box.createHorizontalStrut(16));
-        periodPanel.add(new JLabel("Tỷ lệ bảo hiểm (%):"));
-        periodPanel.add(insuranceField);
-        periodPanel.add(new JLabel("Tỷ lệ thuế thu nhập (%):"));
-        periodPanel.add(taxField);
+        GridBagConstraints periodGbc = new GridBagConstraints();
+        periodGbc.insets = new Insets(4, 6, 4, 6);
+        periodGbc.anchor = GridBagConstraints.WEST;
+        periodGbc.gridy = 0;
+        periodGbc.gridx = 0;
+        periodPanel.add(new JLabel("Tháng:"), periodGbc);
+        periodGbc.gridx++;
+        periodPanel.add(monthCombo, periodGbc);
+        periodGbc.gridx++;
+        periodPanel.add(new JLabel("Năm:"), periodGbc);
+        periodGbc.gridx++;
+        periodPanel.add(yearCombo, periodGbc);
+        periodGbc.gridx++;
+        periodPanel.add(selectPeriodButton, periodGbc);
+        periodGbc.gridy = 1;
+        periodGbc.gridx = 0;
+        periodPanel.add(new JLabel("Tỷ lệ bảo hiểm (%):"), periodGbc);
+        periodGbc.gridx++;
+        periodPanel.add(insuranceField, periodGbc);
+        periodGbc.gridx++;
+        periodPanel.add(new JLabel("Tỷ lệ thuế thu nhập (%):"), periodGbc);
+        periodGbc.gridx++;
+        periodPanel.add(taxField, periodGbc);
 
         statusLabel = new JLabel(" ");
         statusLabel.setFont(statusLabel.getFont().deriveFont(Font.BOLD));
@@ -264,9 +276,7 @@ public class PayrollFrame extends JFrame {
         backButton.addActionListener(e -> dispose());
 
         refreshButton.addActionListener(e -> {
-            YearMonth latest = AttendanceDAO.latestPeriodOrNow();
-            monthCombo.setSelectedItem(latest.getMonthValue());
-            yearCombo.setSelectedItem(latest.getYear());
+            // Làm mới kỳ đang xem; không tự chuyển sang kỳ có dữ liệu mới nhất.
             loadPeriod();
             payrollTable.clearSelection();
         });
@@ -289,6 +299,15 @@ public class PayrollFrame extends JFrame {
         };
         insuranceField.getDocument().addDocumentListener(rateListener);
         taxField.getDocument().addDocumentListener(rateListener);
+        java.awt.event.FocusAdapter emptyRateToZero =
+            new java.awt.event.FocusAdapter() {
+                @Override
+                public void focusLost(java.awt.event.FocusEvent e) {
+                    fillEmptyRatesWithZero();
+                }
+            };
+        insuranceField.addFocusListener(emptyRateToZero);
+        taxField.addFocusListener(emptyRateToZero);
 
         payrollTable.getSelectionModel().addListSelectionListener(e -> {
             if (!e.getValueIsAdjusting()) {
@@ -946,6 +965,7 @@ public class PayrollFrame extends JFrame {
 
     /** Đọc tỷ lệ trên form; hiện thông báo và trả về null nếu sai. */
     private PayrollSettings readSettings() {
+        fillEmptyRatesWithZero();
         try {
             return PayrollSettings.fromPercentText(
                 insuranceField.getText(), taxField.getText()
@@ -958,12 +978,23 @@ public class PayrollFrame extends JFrame {
 
     /** Như readSettings nhưng không hiện thông báo. */
     private PayrollSettings readSettingsQuietly() {
+        fillEmptyRatesWithZero();
         try {
             return PayrollSettings.fromPercentText(
                 insuranceField.getText(), taxField.getText()
             );
         } catch (IllegalArgumentException ex) {
             return null;
+        }
+    }
+
+    /** Ô tỷ lệ để trống được hiểu và hiển thị là 0%. */
+    private void fillEmptyRatesWithZero() {
+        if (insuranceField.getText().trim().isEmpty()) {
+            insuranceField.setText("0");
+        }
+        if (taxField.getText().trim().isEmpty()) {
+            taxField.setText("0");
         }
     }
 

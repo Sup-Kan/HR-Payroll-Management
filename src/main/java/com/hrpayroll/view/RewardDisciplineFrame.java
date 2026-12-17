@@ -6,7 +6,7 @@ import com.hrpayroll.dao.DecisionDAO;
 import com.hrpayroll.model.Decision;
 import com.hrpayroll.model.DecisionStatus;
 import com.hrpayroll.model.DecisionType;
-import com.hrpayroll.service.DecisionService;
+// import com.hrpayroll.service.DecisionService;
 import com.hrpayroll.util.DateUtils;
 import com.hrpayroll.util.Dialogs;
 import com.hrpayroll.util.FormUtils;
@@ -95,6 +95,7 @@ public class RewardDisciplineFrame extends JFrame {
         JPanel mainPanel = new JPanel(new BorderLayout(12, 12));
         mainPanel.setBorder(new EmptyBorder(16, 18, 16, 18));
         setContentPane(mainPanel);
+        UITheme.applyWhenReady(this);
 
         JLabel titleLabel = new JLabel("QUẢN LÝ KHEN THƯỞNG / KỶ LUẬT");
         titleLabel.setFont(new Font("SansSerif", Font.BOLD, 22));
@@ -114,6 +115,8 @@ public class RewardDisciplineFrame extends JFrame {
 
         // Tìm kiếm và lọc
         searchField = new JTextField(16);
+        searchField.setPreferredSize(new Dimension(210, 26));
+        searchField.setMaximumSize(new Dimension(210, 26));
         searchField.setToolTipText(
             "Mã quyết định, mã hoặc tên nhân viên, lý do"
         );
@@ -130,21 +133,45 @@ public class RewardDisciplineFrame extends JFrame {
             typeFilter.addItem(type);
         }
 
+        Dimension filterComboSize = new Dimension(120, 26);
+        typeFilter.setPreferredSize(filterComboSize);
+        typeFilter.setMaximumSize(filterComboSize);
+        statusFilter.setPreferredSize(filterComboSize);
+        statusFilter.setMaximumSize(filterComboSize);
+
         searchButton = new JButton("Tìm kiếm");
         refreshButton = new JButton("Làm mới");
 
-        JPanel filterPanel = new JPanel(
-            new FlowLayout(FlowLayout.LEFT, 8, 6)
+        JPanel filterContent = new JPanel();
+        filterContent.setLayout(new BoxLayout(filterContent, BoxLayout.X_AXIS));
+        filterContent.add(new JLabel("Từ khóa:"));
+        filterContent.add(Box.createHorizontalStrut(8));
+        filterContent.add(searchField);
+        filterContent.add(Box.createHorizontalStrut(8));
+        filterContent.add(new JLabel("Loại:"));
+        filterContent.add(Box.createHorizontalStrut(8));
+        filterContent.add(typeFilter);
+        filterContent.add(Box.createHorizontalStrut(8));
+        filterContent.add(new JLabel("Trạng thái:"));
+        filterContent.add(Box.createHorizontalStrut(8));
+        filterContent.add(statusFilter);
+        filterContent.add(Box.createHorizontalStrut(8));
+        filterContent.add(searchButton);
+        filterContent.add(Box.createHorizontalStrut(8));
+        filterContent.add(refreshButton);
+
+        JScrollPane filterScroll = new JScrollPane(
+            filterContent,
+            ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER,
+            ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED
         );
+        filterScroll.setBorder(null);
+        filterScroll.getHorizontalScrollBar().setUnitIncrement(24);
+        filterScroll.setPreferredSize(new Dimension(100, 56));
+
+        JPanel filterPanel = new JPanel(new BorderLayout());
         filterPanel.setBorder(BorderFactory.createTitledBorder("Tìm kiếm"));
-        filterPanel.add(new JLabel("Từ khóa:"));
-        filterPanel.add(searchField);
-        filterPanel.add(new JLabel("Loại:"));
-        filterPanel.add(typeFilter);
-        filterPanel.add(new JLabel("Trạng thái:"));
-        filterPanel.add(statusFilter);
-        filterPanel.add(searchButton);
-        filterPanel.add(refreshButton);
+        filterPanel.add(filterScroll, BorderLayout.CENTER);
 
         // Form
         codeField = new JTextField(14);

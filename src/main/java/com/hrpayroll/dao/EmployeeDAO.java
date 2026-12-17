@@ -10,15 +10,17 @@ import java.util.*;
 public final class EmployeeDAO {
     private EmployeeDAO() {}
     public static List<Object[]> findAllRows() throws SQLException {
+        // SELECT: Lấy thông tin nhân viên
+        // LEFT JOIN: Lấy tên tương ứng
         String sql = "SELECT e.employee_code,e.full_name,e.date_of_birth,e.gender,e.phone,e.address,"
-          + "d.department_name,p.position_name,e.hire_date,e.employment_status "
+          + "d.department_name,p.position_name,e.hire_date,e.employment_status,e.email "
           + "FROM employees e LEFT JOIN departments d ON d.department_id=e.department_id "
           + "LEFT JOIN positions p ON p.position_id=e.position_id ORDER BY e.employee_code";
         List<Object[]> rows = new ArrayList<>();
         try (Connection c=DBConnection.getConnection(); PreparedStatement ps=c.prepareStatement(sql); ResultSet rs=ps.executeQuery()) {
             while(rs.next()) rows.add(new Object[]{rs.getString(1),rs.getString(2),fmt(rs.getDate(3)),gender(rs.getString(4)),
                 rs.getString(5),rs.getString(6),rs.getString(7),rs.getString(8),fmt(rs.getDate(9)),
-                "RESIGNED".equals(rs.getString(10)) ? "Nghỉ việc" : "Đang làm việc"});
+                "RESIGNED".equals(rs.getString(10)) ? "Nghỉ việc" : "Đang làm việc", rs.getString(11)});
         }
         return rows;
     }
@@ -133,11 +135,11 @@ public final class EmployeeDAO {
 
     private static Created insert(Connection c, Object[] d) throws SQLException {
         String sql = "INSERT INTO employees (employee_code, full_name, date_of_birth, gender, "
-            + "phone, address, department_id, position_id, hire_date, employment_status, resigned_at) "
+            + "phone, address, department_id, position_id, hire_date, employment_status, resigned_at, email) "
             + "VALUES (?, ?, ?, ?, ?, ?, "
             + "(SELECT department_id FROM departments WHERE department_name = ?), "
             + "(SELECT position_id FROM positions WHERE position_name = ?), ?, ?, "
-            + "IF(? = 'RESIGNED', GREATEST(CURDATE(), ?), NULL))";
+            + "IF(? = 'RESIGNED', GREATEST(CURDATE(), ?), NULL), ?)";
         String status = status(d[9]);
         String code = null;
         int employeeId = 0;
@@ -158,6 +160,7 @@ public final class EmployeeDAO {
                 ps.setString(10, status);
                 ps.setString(11, status);
                 ps.setDate(12, date(d[8]));
+                ps.setString(13, nullIfEmpty(d[10]));
                 ps.executeUpdate();
                 try (ResultSet keys = ps.getGeneratedKeys()) {
                     keys.next();
@@ -232,7 +235,7 @@ public final class EmployeeDAO {
 
     /** Sửa nhân viên theo mã (mã không đổi). */
     public static void update(Object[] d) throws SQLException {
-        String sql = "UPDATE employees SET full_name=?, date_of_birth=?, gender=?, phone=?, address=?, "
+        String sql = "UPDATE employees SET full_name=?, date_of_birth=?, gender=?, phone=?, address=?, email=?, "
             + "department_id=(SELECT department_id FROM departments WHERE department_name=?), "
             + "position_id=(SELECT position_id FROM positions WHERE position_name=?), "
             + "hire_date=?, employment_status=?, "
@@ -245,12 +248,13 @@ public final class EmployeeDAO {
             ps.setString(3, genderCode(d[3]));
             ps.setString(4, nullIfEmpty(d[4]));
             ps.setString(5, nullIfEmpty(d[5]));
-            ps.setString(6, str(d[6]));
-            ps.setString(7, str(d[7]));
-            ps.setDate(8, date(d[8]));
-            ps.setString(9, status);
+            ps.setString(6, nullIfEmpty(d[10]));
+            ps.setString(7, str(d[6]));
+            ps.setString(8, str(d[7]));
+            ps.setDate(9, date(d[8]));
             ps.setString(10, status);
-            ps.setString(11, str(d[0]));
+            ps.setString(11, status);
+            ps.setString(12, str(d[0]));
             if (ps.executeUpdate() == 0 && !exists(c, str(d[0]))) {
                 throw new SQLException("Không tìm thấy nhân viên " + d[0] + ". Hãy bấm Làm mới.");
             }

@@ -98,9 +98,17 @@ public class AttendanceFrame extends JFrame {
 
         initComponents();
         initEvents();
-        loadFromDatabase();
-        refreshTable();
-        applyFilters();
+        // Màn hình mặc định theo ngày, vì vậy khởi tạo chỉ nạp ngày đang xem.
+        // Tránh chặn giao diện bằng toàn bộ lịch sử chấm công khi mở màn hình.
+        LocalDate initialDay = parseDayField();
+        if (initialDay != null) {
+            reloadSelectedDay(initialDay);
+        } else {
+            reloadSelectedPeriod(YearMonth.of(
+                (Integer) yearCombo.getSelectedItem(),
+                (Integer) monthCombo.getSelectedItem()
+            ));
+        }
     }
 
     // ------------------------------------------------------------------
@@ -111,6 +119,7 @@ public class AttendanceFrame extends JFrame {
         JPanel mainPanel = new JPanel(new BorderLayout(12, 12));
         mainPanel.setBorder(new EmptyBorder(16, 18, 16, 18));
         setContentPane(mainPanel);
+        UITheme.applyWhenReady(this);
 
         JLabel titleLabel = new JLabel("QUẢN LÝ CHẤM CÔNG");
         titleLabel.setFont(new Font("SansSerif", Font.BOLD, 22));
@@ -389,15 +398,19 @@ public class AttendanceFrame extends JFrame {
         yearCombo.addActionListener(e -> { if (!syncing) applyFilters(); });
 
         refreshButton.addActionListener(e -> {
-            YearMonth latest = AttendanceDAO.latestPeriodOrNow();
-            monthCombo.setSelectedItem(latest.getMonthValue());
-            yearCombo.setSelectedItem(latest.getYear());
-            dayField.setText(DateUtils.format(AttendanceDAO.latestDateOrToday()));
-            searchField.setText("");
-
-            reloadFromDatabase();
-            attendanceTable.clearSelection();
-            showBlankState();
+            if (dayMode()) {
+                LocalDate selectedDay = parseDayField();
+                if (selectedDay == null) {
+                    applyFiltersChecked();
+                    return;
+                }
+                reloadSelectedDay(selectedDay);
+            } else {
+                reloadSelectedPeriod(YearMonth.of(
+                    (Integer) yearCombo.getSelectedItem(),
+                    (Integer) monthCombo.getSelectedItem()
+                ));
+            }
         });
 
         statusCombo.addActionListener(e -> updateTimeFieldState());
@@ -444,6 +457,48 @@ public class AttendanceFrame extends JFrame {
         loadFromDatabase();
         refreshTable();
         applyFilters();
+    }
+
+    /** Refresh the selected day from DB while retaining the rest of the cache. */
+    private void reloadSelectedDay(LocalDate day) {
+        try {
+            List<AttendanceRecord> fresh = AttendanceDAO.findByDate(day);
+            // Model và records dùng cùng chỉ số: xóa các dòng của ngày cũ
+            // từ cuối lên, rồi thêm dữ liệu mới để không dựng lại toàn bảng.
+            for (int i = records.size() - 1; i >= 0; i--) {
+                if (records.get(i).getDate().equals(day)) {
+                    records.remove(i);
+                    tableModel.removeRow(i);
+                }
+            }
+            for (AttendanceRecord record : fresh) {
+                records.add(record);
+                tableModel.addRow(rowOf(record));
+            }
+            applyFilters();
+            attendanceTable.clearSelection();
+            showBlankState();
+        } catch (SQLException ex) {
+            Dialogs.error(this, "Không tải lại được dữ liệu ngày "
+                + DateUtils.format(day) + ".\\n" + ex.getMessage());
+        }
+    }
+
+    /** Tải lại riêng tháng đang xem, giữ nguyên dữ liệu các tháng khác. */
+    private void reloadSelectedPeriod(YearMonth period) {
+        try {
+            List<AttendanceRecord> fresh = AttendanceDAO.findByPeriod(period);
+            records.removeIf(record -> YearMonth.from(record.getDate()).equals(period));
+            records.addAll(fresh);
+            refreshTable();
+            applyFilters();
+            attendanceTable.clearSelection();
+            showBlankState();
+        } catch (SQLException ex) {
+            Dialogs.error(this, "Không tải lại được dữ liệu tháng "
+                + period.getMonthValue() + "/" + period.getYear()
+                + ".\n" + ex.getMessage());
+        }
     }
 
     /** Dựng lại toàn bộ bảng từ danh sách bản ghi. */
@@ -544,7 +599,7 @@ public class AttendanceFrame extends JFrame {
             return;
         }
         dayField.setText(DateUtils.format(day.plusDays(delta)));
-        applyFilters();
+        reloadSelectedDay(day.plusDays(delta));
     }
 
     /** Áp dụng đồng thời bộ lọc ngày/tháng và từ khóa tìm kiếm. */

@@ -3,9 +3,17 @@ huongdan.md
 /screenshots/
 /docs/*.md
 
-# Cấu hình kết nối DB (chứa mật khẩu)
+# Cấu hình kết nối DB
 src/main/resources/db.properties
+
 
 # NetBeans
 /nbproject/private/
 /nbactions.xml
+
+# Tệp Maven Shade sinh tự động
+/dependency-reduced-pom.xml
+
+# SQL sinh tự động từ database/data/ bằng tools/build_seed.py
+/database/primary/seed.sql
+/database/sandbox/seed.sql

@@ -42,6 +42,7 @@ public final class AttendanceCalculator {
         return round2(Math.max(0, workedHours - STANDARD_HOURS));
     }
 
+
     /** Số công (chưa làm tròn) theo loại chấm công và giờ làm. */
     public static double workDays(AttendanceType type, double workedHours) {
         switch (type) {

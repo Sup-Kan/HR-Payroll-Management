@@ -1,6 +1,6 @@
 -- ============================================================
 -- MÔI TRƯỜNG THỬ NGHIỆM (Sandbox) - CHỈ CẤU TRÚC BẢNG (không có dữ liệu)
--- Script tạo database và 9 bảng theo thứ tự khóa ngoại.
+-- Script tạo database và 10 bảng theo thứ tự khóa ngoại.
 -- Dữ liệu mẫu: import seed.sql cùng thư mục sau script này
 -- (sinh từ database/data/ bằng tools/build_seed.py).
 -- CẢNH BÁO: script xóa các bảng hiện có trong đúng database này trước khi
@@ -22,6 +22,7 @@ DROP TABLE IF EXISTS payroll_periods;
 DROP TABLE IF EXISTS payroll_settings;
 DROP TABLE IF EXISTS decisions;
 DROP TABLE IF EXISTS attendance;
+DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS accounts;
 DROP TABLE IF EXISTS employees;
 DROP TABLE IF EXISTS positions;
@@ -55,10 +56,12 @@ CREATE TABLE positions (
 ) ENGINE=InnoDB;
 
 -- Cấu trúc bảng employees. Chạy theo thứ tự trong install.sql.
+-- Cấu trúc bảng employees. Chạy theo thứ tự trong install.sql.
 CREATE TABLE employees (
     employee_id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     employee_code VARCHAR(20) NOT NULL UNIQUE,
     full_name VARCHAR(150) NOT NULL,
+    email VARCHAR(190) NULL,
     date_of_birth DATE NULL,
     gender ENUM('MALE','FEMALE','OTHER','UNSPECIFIED') NOT NULL DEFAULT 'UNSPECIFIED',
     phone VARCHAR(20) NULL,
@@ -76,6 +79,7 @@ CREATE TABLE employees (
     CONSTRAINT fk_employees_position
       FOREIGN KEY (position_id) REFERENCES positions(position_id)
       ON UPDATE CASCADE ON DELETE SET NULL,
+    UNIQUE INDEX uq_employees_email (email),
     INDEX idx_employees_name (full_name),
     INDEX idx_employees_status (employment_status),
     CONSTRAINT chk_employee_resigned_date
@@ -236,3 +240,18 @@ CREATE TABLE payroll_details (
     INDEX idx_payroll_status (payroll_status)
 ) ENGINE=InnoDB;
 
+
+-- Thông báo nội bộ: mỗi bản ghi gửi từ một nhân viên tới một nhân viên.
+CREATE TABLE notifications (
+    notification_id BIGINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    sender_employee_id INT UNSIGNED NOT NULL,
+    recipient_employee_id INT UNSIGNED NOT NULL,
+    subject VARCHAR(200) NOT NULL,
+    message_body TEXT NOT NULL,
+    sent_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    read_at DATETIME NULL,
+    CONSTRAINT fk_notifications_sender FOREIGN KEY (sender_employee_id) REFERENCES employees(employee_id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    CONSTRAINT fk_notifications_recipient FOREIGN KEY (recipient_employee_id) REFERENCES employees(employee_id) ON UPDATE CASCADE ON DELETE RESTRICT,
+    INDEX idx_notifications_recipient_date (recipient_employee_id, sent_at),
+    INDEX idx_notifications_sender_date (sender_employee_id, sent_at)
+) ENGINE=InnoDB;

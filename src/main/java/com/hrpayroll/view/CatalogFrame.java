@@ -3,7 +3,7 @@ package com.hrpayroll.view;
 import com.hrpayroll.dao.CatalogDAO;
 import com.hrpayroll.util.Dialogs;
 import com.hrpayroll.util.FormUtils;
-import com.hrpayroll.util.MoneyUtils;
+// import com.hrpayroll.util.MoneyUtils;
 import com.hrpayroll.util.TableStyler;
 
 import javax.swing.*;
@@ -48,6 +48,7 @@ public class CatalogFrame extends JFrame {
         south.add(back);
         main.add(south, BorderLayout.SOUTH);
         setContentPane(main);
+        UITheme.applyWhenReady(this);
     }
 
     /** Khung chung: form nhập, bảng, các nút Thêm mới/Lưu/Xóa/Làm mới. */
@@ -59,13 +60,13 @@ public class CatalogFrame extends JFrame {
         final DefaultTableModel model;
         final JTable table;
         final JPanel form = new JPanel(new GridBagLayout());
-        final String[] columns;
+        // final String[] columns;
         boolean adding;
         int formRow;
 
         Section(String[] columns, int[] widths) {
             super(new BorderLayout(8, 8));
-            this.columns = columns;
+            // this.columns = columns;
             setBorder(new EmptyBorder(8, 4, 4, 4));
 
             model = new DefaultTableModel(columns, 0) {
